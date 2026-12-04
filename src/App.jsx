@@ -342,7 +342,7 @@ export default function App() {
                 Cuéntame tu caso. Propuesta en 24 h.
               </h2>
             </div>
-            <div className="grid gap-10 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
               <Card className="border-0 shadow-lg">
                 <CardContent className="p-8">
                   <ContactForm />
@@ -356,9 +356,9 @@ export default function App() {
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal-100">
                         <Mail className="h-5 w-5 text-teal-700" />
                       </span>
-                      <span>
+                      <span className="min-w-0">
                         <span className="block font-medium text-slate-900">Email</span>
-                        <span className="text-slate-600">{SITE.email}</span>
+                        <span className="text-slate-600 [overflow-wrap:anywhere]">{SITE.email}</span>
                       </span>
                     </a>
                     <a href={SITE.phoneHref} className="flex items-start gap-4">

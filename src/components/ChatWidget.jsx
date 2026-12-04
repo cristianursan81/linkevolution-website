@@ -25,11 +25,39 @@ export default function ChatWidget() {
       text: `Hola, soy el asistente de ${SITE.name}. Pregúntame por WhatsApp, precios o cómo empezamos. Si quieres a ${SITE.founder}, te paso.`,
     },
   ])
-  const bottom = useRef(null)
+  const widget = useRef(null)
+  const transcript = useRef(null)
 
   useEffect(() => {
-    bottom.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages, open])
+    const list = transcript.current
+    if (list) list.scrollTop = list.scrollHeight
+  }, [messages, open, busy])
+
+  useEffect(() => {
+    const viewport = window.visualViewport
+    const widgetNode = widget.current
+    if (!open || !viewport || !widgetNode) return
+
+    // iOS can resize the visible viewport without resizing the layout viewport.
+    // Leave pinch zoom alone; compensate only at the normal scale.
+    function syncViewport() {
+      const normalScale = Math.abs(viewport.scale - 1) < 0.01
+      const bottomInset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
+      widgetNode.style.setProperty('--chat-keyboard-inset', normalScale ? `${bottomInset}px` : '0px')
+      if (normalScale) widgetNode.style.setProperty('--chat-viewport-height', `${viewport.height}px`)
+      else widgetNode.style.removeProperty('--chat-viewport-height')
+    }
+
+    syncViewport()
+    viewport.addEventListener('resize', syncViewport)
+    viewport.addEventListener('scroll', syncViewport)
+    return () => {
+      viewport.removeEventListener('resize', syncViewport)
+      viewport.removeEventListener('scroll', syncViewport)
+      widgetNode.style.removeProperty('--chat-keyboard-inset')
+      widgetNode.style.removeProperty('--chat-viewport-height')
+    }
+  }, [open])
 
   async function send(e) {
     e.preventDefault()
@@ -70,24 +98,24 @@ export default function ChatWidget() {
   }
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3">
+    <div ref={widget} className="chat-widget z-50 flex flex-col items-end gap-3 pointer-events-none">
       {open && (
-        <div className="flex h-[min(28rem,70vh)] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-          <div className="flex items-center gap-2 bg-slate-900 px-4 py-3 text-white">
-            <img src={logo} alt="" className="h-8 w-8" />
+        <div id="linkevolution-chat" className="chat-panel pointer-events-auto flex w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+          <div className="flex shrink-0 items-center gap-2 bg-slate-900 py-2 pl-4 pr-2 text-white">
+            <img src={logo} alt="" className="h-8 w-8 shrink-0" />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">{SITE.name}</p>
               <p className="text-xs text-slate-300">Asistente · suele responder al momento</p>
             </div>
-            <button type="button" className="rounded-md p-1 hover:bg-white/10" onClick={() => setOpen(false)} aria-label="Cerrar chat">
+            <button type="button" className="flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-white/10" onClick={() => setOpen(false)} aria-label="Cerrar chat">
               <X className="h-4 w-4" />
             </button>
           </div>
-          <div className="flex-1 space-y-2 overflow-y-auto bg-slate-50 p-3">
+          <div ref={transcript} className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain bg-slate-50 p-3">
             {messages.map((m, i) => (
               <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                 <p
-                  className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm leading-relaxed ${
+                  className={`min-w-0 max-w-[85%] rounded-2xl px-3 py-2 text-sm leading-relaxed [overflow-wrap:anywhere] ${
                     m.role === 'user' ? 'bg-teal-600 text-white' : 'bg-white text-slate-800 shadow-sm'
                   }`}
                 >
@@ -96,20 +124,20 @@ export default function ChatWidget() {
               </div>
             ))}
             {busy && <p className="text-xs text-slate-400">Escribiendo…</p>}
-            <div ref={bottom} />
           </div>
-          <form onSubmit={send} className="flex gap-2 border-t border-slate-200 p-2">
+          <form onSubmit={send} className="flex min-w-0 shrink-0 gap-2 border-t border-slate-200 p-2">
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Escribe tu pregunta…"
-              className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-teal-500"
+              aria-label="Escribe tu pregunta"
+              className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-base outline-none focus:border-teal-500 sm:text-sm"
               maxLength={2000}
             />
             <button
               type="submit"
               disabled={busy || !input.trim()}
-              className="rounded-xl bg-teal-600 p-2 text-white disabled:opacity-40"
+              className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white disabled:opacity-40"
               aria-label="Enviar"
             >
               <Send className="h-4 w-4" />
@@ -120,8 +148,10 @@ export default function ChatWidget() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex h-14 w-14 items-center justify-center rounded-full bg-teal-600 text-white shadow-lg hover:bg-teal-700"
+        className="pointer-events-auto flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-teal-600 text-white shadow-lg hover:bg-teal-700"
         aria-label={open ? 'Cerrar chat' : 'Abrir chat'}
+        aria-expanded={open}
+        aria-controls={open ? 'linkevolution-chat' : undefined}
       >
         {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
       </button>

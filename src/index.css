@@ -58,3 +58,22 @@
     cursor: pointer;
   }
 }
+
+.chat-widget {
+  --chat-margin: clamp(0.75rem, 3vw, 1.25rem);
+  --chat-bottom: max(var(--chat-margin), env(safe-area-inset-bottom, 0px));
+  position: fixed;
+  left: max(var(--chat-margin), env(safe-area-inset-left, 0px));
+  right: max(var(--chat-margin), env(safe-area-inset-right, 0px));
+  bottom: calc(var(--chat-bottom) + var(--chat-keyboard-inset, 0px));
+  max-width: 22rem;
+  margin-left: auto;
+}
+
+.chat-panel {
+  height: min(28rem, 70vh);
+  height: max(0px, min(28rem, 70dvh, calc(
+    var(--chat-viewport-height, 100dvh) - var(--chat-bottom) - 4.25rem
+      - max(var(--chat-margin), env(safe-area-inset-top, 0px))
+  )));
+}
