@@ -6,6 +6,26 @@ import { SITE } from '@/lib/site.js'
 const STORAGE_VISITOR = 'le_visitor'
 const STORAGE_CONV = 'le_conversation'
 
+function offlineReply(question) {
+  const text = question.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '')
+  if (/\b(?:what|how|can|hello|would|could|does|do you|is there)\b/.test(text)) {
+    if (/\b(?:whatsapp|instagram|crm|voice)\b/.test(text)) {
+      return 'The demo currently covers website chat only. I can’t confirm other integrations here.'
+    }
+    if (/\b(?:demo|hello|what (?:can you do|do you do))\b/.test(text)) {
+      return 'The demo shows how website chat answers common questions and collects requests for your team.'
+    }
+    return 'I couldn’t send your message. You can try again in a moment.'
+  }
+  if (/\b(?:whatsapp|instagram|crm|voz)\b/.test(text)) {
+    return 'En la demo solo está confirmado el chat web. No puedo confirmar otras integraciones desde aquí.'
+  }
+  if (/\b(?:demo|hola|que sabes hacer|que puedes hacer|que hace linkevolution)\b/.test(text)) {
+    return 'La demo te enseña cómo el chat web responde preguntas frecuentes y recoge solicitudes para tu equipo.'
+  }
+  return 'No he podido enviar tu mensaje. Puedes volver a intentarlo en un momento.'
+}
+
 function visitorId() {
   let id = localStorage.getItem(STORAGE_VISITOR)
   if (!id) {
@@ -22,7 +42,7 @@ export default function ChatWidget() {
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
-      text: `Hola, soy el asistente de ${SITE.name}. Pregúntame por WhatsApp, precios o cómo empezamos. Si quieres a ${SITE.founder}, te paso.`,
+      text: `Hola, soy el asistente virtual de ${SITE.name}. Puedo explicarte qué hace el chat web, enseñarte un ejemplo para tu negocio o ayudarte a dejar una consulta para el equipo de atención al cliente.`,
     },
   ])
   const widget = useRef(null)
@@ -77,19 +97,19 @@ export default function ChatWidget() {
         }),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok) {
-        throw new Error(data.detail || 'No he podido enviar el mensaje')
-      }
+      if (!res.ok || typeof data.reply !== 'string' || !data.reply.trim()) throw new Error('Chat unavailable')
       if (data.conversation_id) {
         localStorage.setItem(STORAGE_CONV, data.conversation_id)
       }
-      setMessages((m) => [...m, { role: 'assistant', text: data.reply }])
+      // Older API replicas may still surface these provider errors during rollout.
+      const technicalReply = /no tiene clave de IA configurada|no puedo completar la respuesta automática/i.test(data.reply)
+      setMessages((m) => [...m, { role: 'assistant', text: technicalReply ? offlineReply(text) : data.reply }])
     } catch {
       setMessages((m) => [
         ...m,
         {
           role: 'assistant',
-          text: `Ahora mismo el chat no responde. Escríbeme por WhatsApp (${SITE.phoneDisplay}) o ${SITE.email}.`,
+          text: offlineReply(text),
         },
       ])
     } finally {
@@ -105,7 +125,7 @@ export default function ChatWidget() {
             <img src={logo} alt="" className="h-8 w-8 shrink-0" />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">{SITE.name}</p>
-              <p className="text-xs text-slate-300">Asistente · suele responder al momento</p>
+              <p className="text-xs text-slate-300">Asistente virtual</p>
             </div>
             <button type="button" className="flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-white/10" onClick={() => setOpen(false)} aria-label="Cerrar chat">
               <X className="h-4 w-4" />
