@@ -97,10 +97,14 @@ export default function ChatWidget() {
         }),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok || typeof data.reply !== 'string' || !data.reply.trim()) throw new Error('Chat unavailable')
+      if (!res.ok || typeof data.reply !== 'string') throw new Error('Chat unavailable')
+      const silentHandoff = data.escalated === true && !data.reply.trim() && typeof data.conversation_id === 'string'
+      if (!data.reply.trim() && !silentHandoff) throw new Error('Chat unavailable')
       if (data.conversation_id) {
         localStorage.setItem(STORAGE_CONV, data.conversation_id)
       }
+      // A paused conversation may accept details without another assistant reply.
+      if (silentHandoff) return
       // Older API replicas may still surface these provider errors during rollout.
       const technicalReply = /no tiene clave de IA configurada|no puedo completar la respuesta automática/i.test(data.reply)
       setMessages((m) => [...m, { role: 'assistant', text: technicalReply ? offlineReply(text) : data.reply }])
